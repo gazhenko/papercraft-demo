@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Streetlights — the last evening of summer</title>
+<meta name="description" content="A pop-up papercraft game about the last evening of summer, 1994. Pull your red wagon around the neighborhood and bring seven keepsakes home before the streetlights come on.">
+<meta property="og:title" content="Streetlights — the last evening of summer">
+<meta property="og:description" content="A pop-up papercraft game. Bring seven keepsakes home before the streetlights come on.">
+<meta property="og:image" content="https://gazhenko.dev/papercraft-demo/assets/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#2a1a12">
+<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --ink: #5a3a28; --page: #f1e4c8; --core: #fbf6ea; --accent: #a8402c; --light: #ffc45a; --surround: #2a1a12;
+    --edge: #d6bf94;
+    --cut: inset 1px 1px 0 rgb(251 246 234 / .75), 0 0 0 1px rgb(74 44 34 / .8), 1px 1px 0 1px rgb(74 44 34 / .8);
+    --contact: 2px 3px 2px rgb(74 44 34 / .45);
+    --cast: 10px 14px 22px rgb(40 24 14 / .3);
+    --paper-up: linear(0, .08 4%, .31 10%, .62 18%, .88 27%, 1.03 36%, 1.08 44%, 1.06 52%, 1.02 62%, .995 75%, 1);
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--surround); color: var(--ink);
+    font: 17px/1.5 Georgia, 'Times New Roman', serif; -webkit-font-smoothing: antialiased; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  body.playing.keys canvas { cursor: none; }
+  .label { font-weight: 600; text-transform: uppercase; letter-spacing: .16em; font-size: .74rem; margin: 0; opacity: .78; }
+
+  /* sheets: cardstock with fibre, torn edges, two shadows on the wrapper (clip-path clips box-shadow) */
+  .modal { position: fixed; inset: 0; display: grid; place-items: center; z-index: 20; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+  .modal[hidden] { display: none; }
+  .sheet-wrap { filter: drop-shadow(2px 3px 1.5px rgb(74 44 34 / .45)) drop-shadow(12px 18px 18px rgb(20 10 5 / .32)); max-height: 100%; }
+  .sheet { position: relative; background: var(--paper, none), var(--page); padding: 2.1rem 2.4rem 1.9rem; box-sizing: border-box; }
+  .scene-dim { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 60%, rgb(42 26 18 / .15), rgb(42 26 18 / .55)); transition: opacity 1s; pointer-events: none; }
+
+  #title .sheet-wrap { width: min(600px, 100%); transform: rotate(-1.2deg); transition: transform .8s cubic-bezier(.65, 0, .35, 1), opacity .8s; }
+  #title.away .sheet-wrap { transform: translateY(110vh) rotate(5deg); }
+  #title.away .scene-dim { opacity: 0; }
+  #title h1 { font: italic 400 clamp(2.8rem, 9vw, 4.6rem)/1 Georgia, 'Times New Roman', serif; margin: .25rem 0 .7rem; letter-spacing: -.01em; color: var(--accent); }
+  #title h1 span { display: inline-block; }
+  .lede { margin: 0 0 1.1rem; font-size: 1.02rem; opacity: .9; max-width: 34em; }
+  .note { position: relative; background: var(--paper, none), #f7efdc; margin: 0 0 1.2rem; padding: .85rem 1.2rem .7rem 2.2rem; transform: rotate(.8deg);
+    box-shadow: var(--cut), 1px 2px 0 var(--edge), var(--contact), 3px 5px 8px rgb(74 44 34 / .2);
+    background-image: var(--paper, none), repeating-linear-gradient(transparent 0 1.55rem, rgb(94 140 170 / .28) 1.55rem calc(1.55rem + 1px)); }
+  .note::before { content: ''; position: absolute; left: 1.45rem; top: 0; bottom: 0; width: 1px; background: rgb(196 80 70 / .45); }
+  .note ol { margin: .25rem 0 0; padding: 0 0 0 1.1rem; font-style: italic; font-size: .95rem; line-height: 1.55rem; columns: 2 15rem; column-gap: 1.6rem; }
+  .note li { break-inside: avoid; }
+  .note li b { font-style: normal; font-weight: 600; }
+  .tape { position: absolute; width: 92px; height: 26px; background: rgb(236 222 190 / .72); box-shadow: 0 1px 2px rgb(74 44 34 / .18); z-index: 2; }
+  .tape.tl { left: -24px; top: 10px; transform: rotate(-38deg); } .tape.tr { right: -24px; top: 10px; transform: rotate(36deg); }
+  .start { display: flex; gap: 1.2rem; align-items: center; flex-wrap: wrap; }
+  .load { flex: 1 1 12rem; min-width: 10rem; font-style: italic; font-size: .86rem; opacity: .8; }
+  #load-line { --f: 0; display: block; height: 3px; margin: 0 0 .35rem; background: linear-gradient(90deg, var(--ink) calc(var(--f) * 100%), rgb(90 58 40 / .15) 0); border-radius: 2px; transition: background .3s; }
+  #title.loaded .load { opacity: 0; transition: opacity .6s; }
+  .keys { margin: 1rem 0 0; font-size: .8rem; letter-spacing: .06em; opacity: .7; }
+  .keys kbd { font: 600 .72rem/1 Georgia, serif; border: 1px solid rgb(90 58 40 / .45); border-bottom-width: 2px; border-radius: 3px; padding: .12em .4em; }
+
+  .btn { font: 600 .82rem/1 Georgia, 'Times New Roman', serif; letter-spacing: .14em; text-transform: uppercase; color: var(--ink);
+    background: var(--paper, none), var(--page); border: 0; border-radius: 3px 4px 3px 5px; padding: .85em 1.5em; cursor: pointer;
+    box-shadow: var(--cut), 1px 2px 0 var(--edge), var(--contact), 6px 9px 14px rgb(74 44 34 / .22); transition: transform .08s, box-shadow .08s, opacity .4s; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn:active { transform: translate(1px, 2px); box-shadow: var(--cut), 0 0 0 var(--edge), 1px 1px 1px rgb(74 44 34 / .45); }
+  .btn:focus-visible { outline: 2px dashed var(--ink); outline-offset: 3px; }
+  .btn.primary { background: var(--paper, none), var(--accent); background-blend-mode: multiply; color: var(--core); }
+  .btn:disabled { opacity: .45; box-shadow: none; transform: none; cursor: default; }
+
+  /* a line of text over the scene: no panel */
+  #caption, #hint { position: fixed; left: 50%; transform: translateX(-50%); text-align: center; pointer-events: none; z-index: 10;
+    color: rgb(255 242 218 / .94); text-shadow: 0 1px 2px rgb(42 22 10 / .9), 0 0 14px rgb(42 22 10 / .55); width: min(46rem, 92vw); }
+  #caption { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 2.4rem); opacity: 0; transition: opacity .9s, transform .9s; transform: translate(-50%, 6px); }
+  #caption.on { opacity: 1; transform: translate(-50%, 0); }
+  #caption .cap-name { display: block; font: 600 .72rem/1.4 Georgia, serif; letter-spacing: .2em; text-transform: uppercase; opacity: .85; }
+  #caption:not(.named) .cap-name { display: none; }
+  #caption .cap-line { font: italic 1.12rem/1.45 Georgia, 'Times New Roman', serif; }
+  #hint { bottom: max(12px, env(safe-area-inset-bottom)); font: 500 13px/1.3 Georgia, serif; letter-spacing: .14em; color: rgb(255 240 214 / .78); opacity: 0; transition: opacity 1.4s; }
+  #hint.on { opacity: 1; }
+  body.capture #hint, body.capture #caption { display: none; }
+
+  /* the list: a small index card sliding up from below */
+  #list { position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); z-index: 15; width: min(330px, calc(100vw - 36px));
+    transform: translateY(calc(100% + 40px)) rotate(-4deg); transition: transform .7s cubic-bezier(.65, 0, .35, 1); }
+  #list.open { transform: rotate(-1.4deg); }
+  #list .sheet { padding: 1.1rem 1.3rem 1rem; }
+  #list ul { list-style: none; margin: .5rem 0 0; padding: 0; }
+  #list li { display: flex; justify-content: space-between; gap: .8rem; font-size: .9rem; line-height: 1.45; padding: .18rem 0; border-bottom: 1px solid rgb(90 58 40 / .14); }
+  #list li .where { font-style: italic; opacity: .72; text-align: right; font-size: .82rem; }
+  #list li.got .what { text-decoration: line-through; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+  #list li.got .where { color: var(--accent); opacity: .9; }
+  #list .count { float: right; font-style: italic; font-weight: 400; letter-spacing: 0; text-transform: none; opacity: .86; }
+  #list-btn { position: fixed; right: max(14px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); z-index: 14; display: none; }
+  @media (pointer: coarse) { body.playing #list-btn { display: block; } }
+
+  /* the scrapbook page at the end */
+  #end .sheet-wrap { width: min(860px, 100%); transform: translateY(110vh) rotate(-4deg); transition: transform .7s cubic-bezier(.65, 0, .35, 1); }
+  #end.open .sheet-wrap { transform: rotate(.6deg); }
+  #end .scene-dim { opacity: 0; } #end.open .scene-dim { opacity: 1; }
+  #end .sheet { max-height: calc(100dvh - 40px); overflow: auto; padding: 1.8rem 2.2rem 1.7rem; }
+  #end h2 { font: italic 400 clamp(1.9rem, 5vw, 2.8rem)/1.1 Georgia, serif; margin: .2rem 0 1rem; color: var(--accent); }
+  #end-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1.1rem 1rem; margin: 0 0 1.1rem; }
+  .snap { margin: 0; background: var(--paper, none), #f8f0de; padding: .55rem .55rem .5rem; transform: rotate(var(--r)); position: relative;
+    box-shadow: var(--cut), 1px 2px 0 var(--edge), var(--contact), 4px 6px 10px rgb(74 44 34 / .2); }
+  .snap::before, .snap::after { content: ''; position: absolute; width: 18px; height: 18px; background: rgb(90 58 40 / .75); clip-path: polygon(0 0, 100% 0, 0 100%); }
+  .snap::before { left: 2px; top: 2px; } .snap::after { right: 2px; bottom: 2px; transform: rotate(180deg); }
+  .snap img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; background: rgb(196 192 137 / .25); }
+  .snap figcaption { font-style: italic; font-size: .82rem; line-height: 1.3; margin-top: .4rem; text-align: center; }
+  .snap.blind img { opacity: .32; filter: grayscale(.7); }
+  .snap.blind figcaption { opacity: .62; }
+  #end-line { font-style: italic; font-size: 1.08rem; margin: 0 0 1.1rem; max-width: 36em; }
+  .stamp { position: absolute; right: 2rem; top: 1.6rem; border: 2px solid var(--accent); color: var(--accent); padding: .3em .7em; font: 600 .78rem/1 Georgia, serif;
+    letter-spacing: .18em; text-transform: uppercase; transform: rotate(8deg); opacity: .78; border-radius: 3px; mix-blend-mode: multiply; }
+  .end-row { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+  .credit { font-size: .76rem; font-style: italic; opacity: .62; margin: 0; flex: 1 1 14rem; }
+  .credit a { color: inherit; }
+
+  @media (max-width: 560px) { .sheet { padding: 1.5rem 1.3rem 1.3rem; } .note ol { columns: 1; } .stamp { right: 1rem; top: 1rem; } }
+  @media (max-height: 640px) and (min-width: 700px) { #title .lede { font-size: .95rem; } #title h1 { font-size: 3rem; margin-bottom: .4rem; } .note ol { line-height: 1.4rem; } }
+  @media (prefers-reduced-motion: reduce) { #title .sheet-wrap, #end .sheet-wrap, #list, #caption { transition: none; } }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "papercraft/": "./" } }</script>
+</head>
+<body>
+<div id="title" class="modal">
+  <div class="scene-dim"></div>
+  <div class="sheet-wrap"><div class="sheet" data-seed="31" data-amp="0.01">
+    <p class="label">Wednesday, August 31 · 1994</p>
+    <h1><span>Streetlights</span></h1>
+    <p class="lede">The last evening of summer vacation. Seven things you can’t leave behind are scattered around the neighborhood. Pull them home in your red wagon before the streetlights come on.</p>
+    <div class="note">
+      <p class="label">Bring home</p>
+      <ol>
+        <li><b>the lost kite</b>, up in the big oak by the pond</li>
+        <li><b>the home-run ball</b>, out past the sandlot</li>
+        <li><b>the mixtape</b>, on your best friend’s back steps</li>
+        <li><b>a rocket pop</b>, from the ice-cream truck</li>
+        <li><b>Star Kid #1</b>, on the bench by the corner market</li>
+        <li><b>the firefly jar</b>, at the edge of the pond</li>
+        <li><b>the instant photo</b>, by the lemonade stand</li>
+      </ol>
+    </div>
+    <div class="start">
+      <button id="begin" class="btn primary" disabled>Go outside</button>
+      <div class="load"><span id="load-line"></span><span id="load-label">unfolding the street…</span></div>
+    </div>
+    <p class="keys"><kbd>W A S D</kbd> / arrows walk · drag on touch · <kbd>L</kbd> list · <kbd>M</kbd> music</p>
+  </div></div>
+</div>
+<div id="caption" aria-live="polite"><span class="cap-name"></span><span class="cap-line"></span></div>
+<div id="hint">walk with W A S D or the arrows · drag on touch · L your list · M music</div>
+<button id="list-btn" class="btn" aria-label="Your list">List</button>
+<div id="list" aria-live="polite"><div class="sheet-wrap"><div class="sheet" data-seed="12" data-amp="0.016">
+  <p class="label">Bring home <span class="count" id="list-count">0 of 7</span></p>
+  <ul id="list-items"></ul>
+</div></div></div>
+<div id="end" class="modal" hidden>
+  <div class="scene-dim"></div>
+  <div class="sheet-wrap"><div class="sheet" data-seed="77" data-amp="0.008">
+    <p class="label">Summer ’94</p>
+    <h2 id="end-time">Home</h2>
+    <div class="stamp" id="end-stamp"></div>
+    <div id="end-grid"></div>
+    <p id="end-line"></p>
+    <div class="end-row">
+      <button id="again" class="btn primary">Play again</button>
+      <p class="credit">Made with the <a href="https://github.com/xikhar/papercraft" target="_blank" rel="noopener">papercraft</a> skill and three.js. An original game; the town, the kid and the tune are made up.</p>
+    </div>
+  </div></div>
+</div>
+<script type="module">
+  import { UI } from './ui.js';
+  import { build } from './game.js';
+  UI.init();
+  const Q = new URLSearchParams(location.search);
+  try {
+    const game = await build((f, label) => UI.progress(f, label));
+    UI.onAgain(game.again);
+    if (Q.has('auto') || Q.has('capture')) { UI.hideTitle(); game.begin(); }
+    else UI.ready(game.begin);
+  } catch (err) {
+    console.error(err);
+    document.getElementById('load-label').textContent = 'The street would not unfold in this browser (it needs WebGL).';
+  }
+</script>
+</body>
+</html>
