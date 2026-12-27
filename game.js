@@ -39,7 +39,28 @@ export async function build(progress = () => {}) {
   const A = road([[56, 30], [40, 16], [25, 5], [9, -4], [-5, -12], [-19, -21], [-31, -32], [-41, -45], [-52, -62]]);
   const B = road([[9, -4], [14, -16], [22, -27], [34, -37], [48, -46], [64, -55]]);
   const ROADS = [A, B], HALF = 2.7, WALK0 = 3.3, WALK1 = 4.7;
-  const roadDist = (x, z) => Math.min(A.dist(x, z), B.dist(x, z));
+  // Thousands of ground marks ask whether they touch a road. Reject whole stretches
+  // by their bounds before doing the same point-to-segment test as P2.pathLine.
+  const sections = [];
+  for (const { pts } of ROADS) {
+    for (let i = 0; i < pts.length - 1; i += 16) {
+      const points = pts.slice(i, i + 17); // adjacent stretches share one endpoint
+      const xs = points.map(p => p[0]), zs = points.map(p => p[1]);
+      sections.push({ points, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) });
+    }
+  }
+  const nearRoad = (x, z, radius, inclusive = false) => {
+    for (const { points, x0, x1, z0, z1 } of sections) {
+      if (x < x0 - radius || x > x1 + radius || z < z0 - radius || z > z1 + radius) continue;
+      for (let i = 1; i < points.length; i++) {
+        const [ax, az] = points[i - 1], vx = points[i][0] - ax, vz = points[i][1] - az;
+        const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1e-9)));
+        const d = Math.hypot(x - ax - vx * t, z - az - vz * t);
+        if (inclusive ? d <= radius : d < radius) return true;
+      }
+    }
+    return false;
+  };
   const facingYaw = (fx, fz) => Math.atan2(fx, fz);
 
   // ---- landmarks (positions first: the ground prints them, the fill keeps off them) ------------------------------
@@ -81,7 +102,7 @@ export async function build(progress = () => {}) {
   });
   const driveDist = (x, z) => { let d = 1e9; for (const { a, b } of drives) { const vx = b[0] - a[0], vz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[1]) * vz) / (vx * vx + vz * vz))); d = Math.min(d, Math.hypot(x - a[0] - vx * t, z - a[1] - vz * t)); } return d; };
   const walkDist = (x, z) => { let d = 1e9; for (const h of houses) { const a = [h.x + h.fx * h.d / 2, h.z + h.fz * h.d / 2], b = [h.x + h.fx * 9, h.z + h.fz * 9], vx = b[0] - a[0], vz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[1]) * vz) / (vx * vx + vz * vz))); d = Math.min(d, Math.hypot(x - a[0] - vx * t, z - a[1] - vz * t)); } return d; };
-  const free = (x, z, m = 0) => roadDist(x, z) > WALK1 + 0.5 + m && driveDist(x, z) > 1.6 + m && walkDist(x, z) > 1.0 + m
+  const free = (x, z, m = 0) => !nearRoad(x, z, WALK1 + 0.5 + m, true) && driveDist(x, z) > 1.6 + m && walkDist(x, z) > 1.0 + m
     && keepOut.every(([hx, hz, r]) => Math.hypot(x - hx, z - hz) > r + m) && rects.every((r) => !inRect(x, z, r, 0.8 + m));
 
   // ---- keepsakes and streetlights: where they stand -------------------------------------------------------------
@@ -200,7 +221,7 @@ export async function build(progress = () => {}) {
     // the grass: ticks, dandelions and clover gathered in drifts (never on the street)
     drifts((x, y) => {
       const wx = x / ppu + H.bounds.x0, wz = y / ppu + H.bounds.z0;
-      if (roadDist(wx, wz) < WALK1 + 0.3 || inPond(wx, wz, 1.1)) return;
+      if (nearRoad(wx, wz, WALK1 + 0.3) || inPond(wx, wz, 1.1)) return;
       const v = rnd();
       if (v < 0.72) { g.strokeStyle = P2.rgba(v < 0.36 ? '#7d8a4c' : '#9aa25e', 0.75); g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 3, y - 4 - rnd() * 5); g.stroke(); }
       else { g.fillStyle = v < 0.86 ? '#efc33e' : '#f4efe2'; for (let q = 0; q < 6; q++) { const t = q / 6 * 6.283; g.beginPath(); g.arc(x + Math.cos(t) * 2.0, y + Math.sin(t) * 2.0, 1.5, 0, 7); g.fill(); } }
@@ -342,7 +363,7 @@ export async function build(progress = () => {}) {
   let rnd = P2.rng(404);
   const between = (a, b) => a + rnd() * (b - a);
   const local = (h, u, v) => { const c = Math.cos(h.yaw), s = Math.sin(h.yaw); return [h.x + u * c + v * s, h.z - u * s + v * c]; };   // u across, v toward the street
-  const placeOk = (x, z, m = 0) => roadDist(x, z) > WALK1 + 0.4 + m && driveDist(x, z) > 1.5 + m && walkDist(x, z) > 0.9 + m && rects.every((r) => !inRect(x, z, r, 0.4 + m)) && !inPond(x, z, 1.35);
+  const placeOk = (x, z, m = 0) => !nearRoad(x, z, WALK1 + 0.4 + m, true) && driveDist(x, z) > 1.5 + m && walkDist(x, z) > 0.9 + m && rects.every((r) => !inRect(x, z, r, 0.4 + m)) && !inPond(x, z, 1.35);
   const flatYaw = (h) => (h.gable ? h.yaw : h.yaw + Math.PI);   // a card that faces the camera side of this house
   let sprinklerAt = null, grillAt = null, dogHome = null;
   const yardScenes = ['pool', 'line', 'grill', 'dog', 'hoop'];
@@ -505,7 +526,7 @@ export async function build(progress = () => {}) {
   const kid = makeKid(H);
   const heroYaw = 0.55;   // turned to you, a little down the sidewalk: the wagon waits behind him
   const hero = popup(null, null, { node: kid, height: 3.1, x: HERO_AT[0], z: HERO_AT[1], sway: 0.2, scale: 1.4, yaw: heroYaw });
-  H.setHero(hero, { stride: kid.userData.stride, surface: (x, z, s) => (s && s.y > 0.15 ? 'wood' : roadDist(x, z) < WALK1 + 0.2 ? 'path' : 'grass') });
+  H.setHero(hero, { stride: kid.userData.stride, surface: (x, z, s) => (s && s.y > 0.15 ? 'wood' : nearRoad(x, z, WALK1 + 0.2) ? 'path' : 'grass') });
   const wagon = makeWagon(H);
   const W0 = [HERO_AT[0] - Math.sin(heroYaw) * 3.4, HERO_AT[1] - Math.cos(heroYaw) * 3.4];
   const wagonH = popup(null, null, { node: wagon.node, height: 1.1, x: W0[0], z: W0[1], yaw: heroYaw, level: true });
